@@ -49,6 +49,8 @@ async function setJson(key, value) { await redis([['SET', PREFIX + key, JSON.str
 
 /* ---------------- almacén Vercel ---------------- */
 let blob = null;
+let blobAccess = null; // 'public' | 'private', se averigua con la primera foto
+const PRIVATE_PREFIX = '/api/foto/';
 function blobLib() { if (!blob) blob = require('@vercel/blob'); return blob; }
 
 const vercelStore = {
@@ -59,18 +61,32 @@ const vercelStore = {
   setLeads: (list) => setJson('leads', list),
   async savePhoto(buf, ext, contentType) {
     const name = 'fotos/' + Date.now().toString(36) + '-' + crypto.randomBytes(6).toString('hex') + '.' + ext;
+    const opts = { contentType, token: BLOB_TOKEN, addRandomSuffix: false };
+    // El almacén Blob puede ser público o privado (se elige al crearlo en Vercel y no
+    // se puede cambiar). Si es privado, las fotos se sirven a través de /api/foto/….
+    if (blobAccess !== 'private') {
+      try {
+        const r = await blobLib().put(name, buf, Object.assign({ access: 'public' }, opts));
+        blobAccess = 'public';
+        return r.url;
+      } catch (e) {
+        if (blobAccess === 'public') { console.error('Blob:', e.message); throw api.httpError(500, 'No se ha podido guardar la foto. Inténtalo de nuevo.'); }
+        console.warn('Blob público no disponible, probando como privado:', e.message);
+      }
+    }
     try {
-      const r = await blobLib().put(name, buf, { access: 'public', contentType, token: BLOB_TOKEN, addRandomSuffix: false });
-      return r.url;
+      await blobLib().put(name, buf, Object.assign({ access: 'private' }, opts));
+      blobAccess = 'private';
+      return PRIVATE_PREFIX + name;
     } catch (e) {
       console.error('Blob:', e.message);
-      throw api.httpError(500, /private/i.test(e.message)
-        ? 'El almacén de fotos (Blob) es privado. Crea uno nuevo marcado como "Public" en Vercel → Storage.'
-        : 'No se ha podido guardar la foto. Inténtalo de nuevo.');
+      throw api.httpError(500, 'No se ha podido guardar la foto. Inténtalo de nuevo.');
     }
   },
-  ownsPhoto(url) { return /^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\//.test(url); },
-  async deletePhotos(urls) { await blobLib().del(urls, { token: BLOB_TOKEN }); },
+  ownsPhoto(url) { return /^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\//.test(url) || url.startsWith(PRIVATE_PREFIX); },
+  async deletePhotos(urls) {
+    await blobLib().del(urls.map((u) => (u.startsWith(PRIVATE_PREFIX) ? u.slice(PRIVATE_PREFIX.length) : u)), { token: BLOB_TOKEN });
+  },
   async rateLimit(key, max, windowMs) {
     const k = PREFIX + 'rl:' + key;
     const [n] = await redis([['INCR', k], ['PEXPIRE', k, String(windowMs), 'NX']]);
@@ -100,6 +116,24 @@ module.exports = async function handler(req, res) {
     const missing = [!(REDIS_URL && REDIS_TOKEN) && 'Upstash Redis', !BLOB_TOKEN && 'Vercel Blob'].filter(Boolean);
     return send(res, path.replace(/^\/+/, '') === 'health' ? 200 : 503,
       { ok: false, error: 'Falta conectar el almacenamiento en Vercel: ' + missing.join(' y ') + '.' });
+  }
+
+  // Fotos de un almacén Blob privado: se leen con el token y se sirven desde aquí.
+  const foto = /^\/?foto\/(fotos\/[\w.-]+)$/.exec(path);
+  if (foto && (req.method === 'GET' || req.method === 'HEAD')) {
+    try {
+      const r = await blobLib().get(foto[1], { access: 'private', token: BLOB_TOKEN });
+      if (!r || r.statusCode !== 200) return send(res, 404, { error: 'Foto no encontrada' });
+      const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
+      res.statusCode = 200;
+      res.setHeader('Content-Type', r.blob.contentType || 'image/jpeg');
+      // El nombre de cada foto es único: se puede guardar en caché mucho tiempo.
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.end(req.method === 'HEAD' ? undefined : buf);
+    } catch (e) {
+      console.error('Leyendo foto:', e.message);
+      return send(res, 500, { error: 'No se ha podido leer la foto' });
+    }
   }
 
   let body = req.body;
