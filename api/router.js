@@ -9,7 +9,7 @@
    salvo ADMIN_PASSWORD, que hay que añadir a mano):
      ADMIN_PASSWORD                            Contraseña del panel
      KV_REST_API_URL / KV_REST_API_TOKEN       (o UPSTASH_REDIS_REST_URL / _TOKEN)
-     BLOB_READ_WRITE_TOKEN
+     BLOB_READ_WRITE_TOKEN  (o BLOB_STORE_ID, en los almacenes Blob nuevos sin token)
      LEAD_WEBHOOK_URL                          (opcional) aviso por cada solicitud
    Si falta el almacenamiento, /api/health responde ok:false y la web sigue
    funcionando en modo demostración (cambios solo en el navegador).
@@ -22,6 +22,11 @@ const api = require('../lib/api');
 const REDIS_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const BLOB_TOKEN = process.env.BLOB_READ_WRITE_TOKEN || '';
+// Los almacenes Blob nuevos se conectan sin token: Vercel pone BLOB_STORE_ID y la
+// función se identifica sola (OIDC). La librería @vercel/blob lo resuelve si no se
+// le pasa token.
+const BLOB_STORE_ID = process.env.BLOB_STORE_ID || '';
+const BLOB_AUTH = BLOB_TOKEN ? { token: BLOB_TOKEN } : {};
 const PREFIX = 'ga:';
 const CFG = {
   adminPassword: process.env.ADMIN_PASSWORD || '',
@@ -61,7 +66,7 @@ const vercelStore = {
   setLeads: (list) => setJson('leads', list),
   async savePhoto(buf, ext, contentType) {
     const name = 'fotos/' + Date.now().toString(36) + '-' + crypto.randomBytes(6).toString('hex') + '.' + ext;
-    const opts = { contentType, token: BLOB_TOKEN, addRandomSuffix: false };
+    const opts = Object.assign({ contentType, addRandomSuffix: false }, BLOB_AUTH);
     // El almacén Blob puede ser público o privado (se elige al crearlo en Vercel y no
     // se puede cambiar). Si es privado, las fotos se sirven a través de /api/foto/….
     if (blobAccess !== 'private') {
@@ -85,7 +90,7 @@ const vercelStore = {
   },
   ownsPhoto(url) { return /^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\//.test(url) || url.startsWith(PRIVATE_PREFIX); },
   async deletePhotos(urls) {
-    await blobLib().del(urls.map((u) => (u.startsWith(PRIVATE_PREFIX) ? u.slice(PRIVATE_PREFIX.length) : u)), { token: BLOB_TOKEN });
+    await blobLib().del(urls.map((u) => (u.startsWith(PRIVATE_PREFIX) ? u.slice(PRIVATE_PREFIX.length) : u)), BLOB_AUTH);
   },
   async rateLimit(key, max, windowMs) {
     const k = PREFIX + 'rl:' + key;
@@ -110,10 +115,11 @@ module.exports = async function handler(req, res) {
   url.searchParams.delete('__p');
   if (path == null) path = url.pathname.replace(/^\/api(\/router)?/, '');
 
-  const ready = !!(REDIS_URL && REDIS_TOKEN && BLOB_TOKEN);
+  const blobOk = !!(BLOB_TOKEN || BLOB_STORE_ID);
+  const ready = !!(REDIS_URL && REDIS_TOKEN && blobOk);
   if (!ready) {
     // Sin almacenamiento la web cae al modo demostración del navegador.
-    const missing = [!(REDIS_URL && REDIS_TOKEN) && 'Upstash Redis', !BLOB_TOKEN && 'Vercel Blob'].filter(Boolean);
+    const missing = [!(REDIS_URL && REDIS_TOKEN) && 'Upstash Redis', !blobOk && 'Vercel Blob'].filter(Boolean);
     return send(res, path.replace(/^\/+/, '') === 'health' ? 200 : 503,
       { ok: false, error: 'Falta conectar el almacenamiento en Vercel: ' + missing.join(' y ') + '.' });
   }
@@ -122,7 +128,7 @@ module.exports = async function handler(req, res) {
   const foto = /^\/?foto\/(fotos\/[\w.-]+)$/.exec(path);
   if (foto && (req.method === 'GET' || req.method === 'HEAD')) {
     try {
-      const r = await blobLib().get(foto[1], { access: 'private', token: BLOB_TOKEN });
+      const r = await blobLib().get(foto[1], Object.assign({ access: 'private' }, BLOB_AUTH));
       if (!r || r.statusCode !== 200) return send(res, 404, { error: 'Foto no encontrada' });
       const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
       res.statusCode = 200;
