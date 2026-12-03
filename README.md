@@ -12,7 +12,7 @@ Vercel publica la web automáticamente cada vez que se sube un cambio a GitHub. 
 1. En [vercel.com](https://vercel.com), entra con tu cuenta de GitHub → **Add New → Project** → importa este repositorio → **Deploy** (no hay que cambiar ningún ajuste).
 2. En el proyecto, pestaña **Storage**:
    - **Create Database → Upstash for Redis** (plan gratuito) → **Connect** al proyecto.
-   - **Create → Blob** → elige acceso **Public** → **Connect** al proyecto.
+   - **Create → Blob** → **Connect** al proyecto (vale público o privado; si es privado, las fotos se sirven a través de `/api/foto/…`).
 3. En **Settings → Environment Variables** añade `ADMIN_PASSWORD` con la contraseña que quieras para el panel. Opcional: `LEAD_WEBHOOK_URL`.
 4. En **Deployments**, en el último despliegue, pulsa **⋯ → Redeploy** para que coja las variables nuevas.
 
