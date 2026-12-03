@@ -329,7 +329,7 @@
       var i = vehicles.findIndex(function (v) { return v.id === saved.id; });
       if (i === -1) vehicles.unshift(saved); else vehicles[i] = saved;
       renderStats(); renderList(); fillDatalists();
-      UI.toast(editing.id ? 'Cambios guardados' : 'Vehículo añadido (' + saved.id + ')');
+      UI.toast((editing.id ? 'Cambios guardados' : 'Vehículo añadido (' + saved.id + ')') + (mode === 'local' ? ' solo en este navegador (modo demostración)' : ''));
       closeEditor(true);
     } catch (err) {}
     btn.disabled = false; btn.textContent = 'Guardar vehículo';

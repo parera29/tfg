@@ -44,24 +44,40 @@
     return data;
   }
 
+  /* Pregunta al servidor si hay API con almacenamiento.
+     Devuelve 'api', 'local' (no hay API o le falta almacenamiento) o
+     'unreachable' (no ha respondido a tiempo: p. ej. arranque en frío de Vercel). */
+  async function probe(ms) {
+    var ctrl = new AbortController();
+    var to = setTimeout(function () { ctrl.abort(); }, ms);
+    try {
+      var r = await fetch('/api/health', { cache: 'no-store', signal: ctrl.signal });
+      var j = null;
+      try { j = await r.json(); } catch (e) {}
+      ssSet(KEY_WHY, j && !j.ok && j.error ? String(j.error) : null);
+      return j && j.ok ? 'api' : 'local';
+    } catch (e) {
+      return 'unreachable';
+    } finally { clearTimeout(to); }
+  }
+
   function init() {
     if (readyPromise) return readyPromise;
     readyPromise = (async function () {
-      var cached = ssGet(KEY_MODE);
-      if (cached) { mode = cached; return mode; }
-      if (location.protocol === 'file:') { mode = 'local'; }
-      else {
-        try {
-          var ctrl = new AbortController();
-          var to = setTimeout(function () { ctrl.abort(); }, 2500);
-          var r = await fetch('/api/health', { cache: 'no-store', signal: ctrl.signal });
-          clearTimeout(to);
-          var j = r.ok ? await r.json() : null;
-          mode = j && j.ok ? 'api' : 'local';
-          ssSet(KEY_WHY, j && !j.ok && j.error ? String(j.error) : null);
-        } catch (e) { mode = 'local'; }
+      // Solo se recuerda el modo "api". Antes también se recordaba "local" durante
+      // toda la sesión, y si la primera comprobación tardaba más de 2,5 s (arranque
+      // en frío de Vercel) el panel se quedaba en modo demostración: las fotos y los
+      // cambios se guardaban solo en el navegador y no llegaban a la web publicada.
+      if (ssGet(KEY_MODE) === 'api') { mode = 'api'; return mode; }
+      if (location.protocol === 'file:') { mode = 'local'; return mode; }
+      var m = await probe(8000);
+      if (m === 'unreachable') m = await probe(10000);
+      if (m === 'unreachable') {
+        m = 'local';
+        ssSet(KEY_WHY, 'No se ha podido contactar con el servidor (no ha respondido a tiempo). Recarga la página para volver a intentarlo.');
       }
-      ssSet(KEY_MODE, mode);
+      mode = m;
+      ssSet(KEY_MODE, mode === 'api' ? 'api' : null);
       return mode;
     })();
     return readyPromise;
@@ -111,6 +127,11 @@
       v = clone(v);
       v.actualizado = new Date().toISOString();
       if (mode === 'api') {
+        // Fotos embebidas (data:) que se añadieron en modo demostración: el servidor
+        // las descartaría sin avisar, así que se suben primero.
+        for (var k = 0; k < (v.fotos || []).length; k++) {
+          if (/^data:image\//.test(v.fotos[k])) v.fotos[k] = await Store.uploadPhoto(v.fotos[k]);
+        }
         return v.id ? api('/vehicles/' + encodeURIComponent(v.id), { method: 'PUT', body: v })
                     : api('/vehicles', { method: 'POST', body: v });
       }
