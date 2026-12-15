@@ -25,12 +25,15 @@ window.SITE = {
 
   // Horario en una línea (menú móvil y panel de administración)
   SCHEDULE: 'L y V 9:00–13:30 / 15:30–19:00 · M a J 9:30–13:30 / 15:30–19:00 · S 9:30–13:30',
-  // Horario detallado (pie de página y página de contacto), una línea por fila
+  // Horario detallado por día (pie de página y página de contacto): [día, horas]
   SCHEDULE_LINES: [
-    'Lunes y viernes: 9:00–13:30 y 15:30–19:00',
-    'Martes a jueves: 9:30–13:30 y 15:30–19:00',
-    'Sábado: 9:30–13:30',
-    'Domingo: cerrado'
+    ['Lunes',     '9:00–13:30 · 15:30–19:00'],
+    ['Martes',    '9:30–13:30 · 15:30–19:00'],
+    ['Miércoles', '9:30–13:30 · 15:30–19:00'],
+    ['Jueves',    '9:30–13:30 · 15:30–19:00'],
+    ['Viernes',   '9:00–13:30 · 15:30–19:00'],
+    ['Sábado',    '9:30–13:30'],
+    ['Domingo',   'Cerrado']
   ],
 
   // URL "Insertar mapa" de Google Maps (src del iframe). Vacío = marcador de posición.
