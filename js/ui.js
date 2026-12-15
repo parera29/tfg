@@ -281,11 +281,11 @@
           '<div><h4>Vehículos</h4><ul><li><a href="vehiculos.html">Todo el stock</a></li><li><a href="ocasion.html">Vehículos de ocasión</a></li><li><a href="vehiculos.html?tipo=Km%200">Km 0</a></li><li><a href="vehiculos.html?tipo=Seminuevo">Seminuevos</a></li><li><a href="vehiculos.html?combustible=H%C3%ADbrido">Híbridos</a></li></ul></div>' +
           '<div><h4>Empresa</h4><ul><li><a href="financiacion.html">Financiación</a></li><li><a href="servicios.html">Servicios</a></li><li><a href="nosotros.html">Sobre nosotros</a></li><li><a href="contacto.html">Contacto</a></li></ul></div>' +
           '<div><h4>Contacto</h4><ul class="footer-contact">' +
-            '<li>' + icon('phone') + '<span>' + tbc(S.PHONE_DISPLAY || S.PHONE) + '</span></li>' +
-            '<li>' + icon('whatsapp') + '<span>' + tbc(S.WHATSAPP_NUMBER) + '</span></li>' +
-            '<li>' + icon('mail') + '<span>' + tbc(S.EMAIL) + '</span></li>' +
-            '<li>' + icon('pin') + '<span>' + tbc(S.ADDRESS) + '</span></li>' +
-            '<li>' + icon('clock') + '<span>' + tbc(S.SCHEDULE) + '</span></li></ul></div>' +
+            '<li>' + icon('phone') + '<span>' + (S.PHONE ? '<a href="tel:' + esc(String(S.PHONE).replace(/[^\d+]/g, '')) + '">' + esc(S.PHONE_DISPLAY || S.PHONE) + '</a>' : tbc(S.PHONE_DISPLAY)) + '</span></li>' +
+            '<li>' + icon('whatsapp') + '<span>' + (S.WHATSAPP_NUMBER ? '<a href="' + esc(waLink()) + '" target="_blank" rel="noopener">WhatsApp: ' + esc(S.PHONE_DISPLAY || S.WHATSAPP_NUMBER) + '</a>' : tbc(S.WHATSAPP_NUMBER)) + '</span></li>' +
+            (S.EMAIL ? '<li>' + icon('mail') + '<span>' + esc(S.EMAIL) + '</span></li>' : '') +
+            '<li>' + icon('pin') + '<span>' + (S.ADDRESS && S.MAPS_URL ? '<a href="' + esc(S.MAPS_URL) + '" target="_blank" rel="noopener">' + esc(S.ADDRESS) + '</a>' : tbc(S.ADDRESS)) + '</span></li>' +
+            '<li>' + icon('clock') + '<span>' + scheduleHtml() + '</span></li></ul></div>' +
         '</div>' +
         '<div class="footer-bottom"><p>© ' + year + ' ' + esc(S.NAME) + '. Todos los derechos reservados.</p>' +
           '<ul><li><a href="aviso-legal.html">Aviso legal</a></li><li><a href="privacidad.html">Privacidad</a></li><li><a href="cookies.html">Cookies</a></li><li><a href="admin.html" rel="nofollow">Acceso gestión</a></li></ul></div>' +
@@ -421,6 +421,11 @@
   }
 
   /* ---------------- rellenar datos de contacto en páginas ---------------- */
+  // Horario detallado (una fila por línea) o, si no hay, el horario en una línea
+  function scheduleHtml() {
+    var l = S.SCHEDULE_LINES;
+    return (l && l.length) ? l.map(esc).join('<br>') : tbc(S.SCHEDULE);
+  }
   function fillSiteData() {
     var map = {
       phone: S.PHONE_DISPLAY || S.PHONE, whatsapp: S.WHATSAPP_NUMBER, email: S.EMAIL, address: S.ADDRESS, schedule: S.SCHEDULE,
@@ -428,7 +433,14 @@
       'legal-registry': S.LEGAL && S.LEGAL.REGISTRY, 'legal-email': (S.LEGAL && S.LEGAL.EMAIL) || S.EMAIL,
       'legal-domain': S.LEGAL && S.LEGAL.DOMAIN, 'legal-updated': S.LEGAL && S.LEGAL.UPDATED, name: S.NAME
     };
-    document.querySelectorAll('[data-site]').forEach(function (el) { el.innerHTML = tbc(map[el.getAttribute('data-site')]); });
+    document.querySelectorAll('[data-site]').forEach(function (el) {
+      var k = el.getAttribute('data-site');
+      el.innerHTML = k === 'schedule' ? scheduleHtml() : tbc(map[k]);
+    });
+    // Enlaces "Cómo llegar" a Google Maps
+    if (S.MAPS_URL) document.querySelectorAll('[data-maps-link]').forEach(function (a) {
+      a.href = S.MAPS_URL; a.target = '_blank'; a.rel = 'noopener';
+    });
   }
 
   window.UI = {

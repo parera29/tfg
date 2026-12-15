@@ -13,23 +13,34 @@ window.SITE = {
   DEMO_MODE: true,
 
   // WhatsApp en formato internacional, SOLO dígitos, sin "+" ni espacios.
-  // Ejemplo de formato (no es un número real): 34XXXXXXXXX
-  WHATSAPP_NUMBER: '', // DATO A CONFIRMAR
+  WHATSAPP_NUMBER: '34641387920',
 
   // Teléfono para el botón "Llamar" (formato internacional, ej. +34XXXXXXXXX)
-  PHONE: '',           // DATO A CONFIRMAR
-  PHONE_DISPLAY: '',   // Cómo se muestra en pantalla, ej. "XXX XX XX XX"
+  PHONE: '+34641387920',
+  PHONE_DISPLAY: '641 38 79 20',   // Cómo se muestra en pantalla
 
-  EMAIL: '',           // DATO A CONFIRMAR
-  ADDRESS: '',         // DATO A CONFIRMAR (calle, número, CP, localidad)
-  SCHEDULE: '',        // DATO A CONFIRMAR (ej. "L-V 9:00-14:00 / 16:00-20:00")
+  // El concesionario no tiene correo electrónico: vacío = no se muestra en la web.
+  EMAIL: '',
+  ADDRESS: 'Carretera de Valencia, km 8,7, 50410 Zaragoza',
+
+  // Horario en una línea (menú móvil y panel de administración)
+  SCHEDULE: 'L y V 9:00–13:30 / 15:30–19:00 · M a J 9:30–13:30 / 15:30–19:00 · S 9:30–13:30',
+  // Horario detallado (pie de página y página de contacto), una línea por fila
+  SCHEDULE_LINES: [
+    'Lunes y viernes: 9:00–13:30 y 15:30–19:00',
+    'Martes a jueves: 9:30–13:30 y 15:30–19:00',
+    'Sábado: 9:30–13:30',
+    'Domingo: cerrado'
+  ],
 
   // URL "Insertar mapa" de Google Maps (src del iframe). Vacío = marcador de posición.
-  MAP_EMBED_URL: '',   // DATO A CONFIRMAR
+  MAP_EMBED_URL: 'https://www.google.com/maps?q=Gabriel+Automoci%C3%B3n,+Carretera+de+Valencia+km+8,7,+50410+Zaragoza&hl=es&z=15&output=embed',
+  // Enlace "Cómo llegar" (abre Google Maps con la ruta hasta el concesionario)
+  MAPS_URL: 'https://www.google.com/maps/dir/?api=1&destination=Gabriel+Automoci%C3%B3n,+Carretera+de+Valencia+km+8,7,+50410+Zaragoza',
 
   SOCIAL: {
-    instagram: '',     // DATO A CONFIRMAR
-    facebook: ''       // DATO A CONFIRMAR
+    instagram: 'https://www.instagram.com/gabrielautomocionzgz/',
+    facebook: ''       // DATO A CONFIRMAR (enlace a la página de Facebook)
   },
 
   // Datos para los textos legales (Aviso legal / Privacidad / Cookies)
