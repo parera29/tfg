@@ -424,7 +424,10 @@
   // Horario detallado (una fila por línea) o, si no hay, el horario en una línea
   function scheduleHtml() {
     var l = S.SCHEDULE_LINES;
-    return (l && l.length) ? l.map(esc).join('<br>') : tbc(S.SCHEDULE);
+    if (!(l && l.length)) return tbc(S.SCHEDULE);
+    return '<span class="schedule">' + l.map(function (r) {
+      return '<span class="schedule-day">' + esc(r[0]) + '</span><span class="schedule-hours">' + esc(r[1]) + '</span>';
+    }).join('') + '</span>';
   }
   function fillSiteData() {
     var map = {
