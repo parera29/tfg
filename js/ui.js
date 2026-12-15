@@ -440,6 +440,10 @@
       var k = el.getAttribute('data-site');
       el.innerHTML = k === 'schedule' ? scheduleHtml() : tbc(map[k]);
     });
+    // Mapas de Google Maps en cualquier página (elementos con data-map)
+    if (S.MAP_EMBED_URL) document.querySelectorAll('[data-map]').forEach(function (box) {
+      box.innerHTML = '<iframe src="' + esc(S.MAP_EMBED_URL) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ubicación de ' + esc(S.NAME) + '" allowfullscreen></iframe>';
+    });
     // Enlaces "Cómo llegar" a Google Maps
     if (S.MAPS_URL) document.querySelectorAll('[data-maps-link]').forEach(function (a) {
       a.href = S.MAPS_URL; a.target = '_blank'; a.rel = 'noopener';
